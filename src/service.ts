@@ -24,6 +24,7 @@ import { classifyExternalLink } from "./web/classify.js";
 import { inferCourseScope } from "./web/url.js";
 import { cachedWindowsDailyTaskStatus, removeWindowsDailyTask, renderDailyChangeReport, showWindowsChangeNotification, windowsDailyTaskStatus } from "./daily.js";
 import { classifyStudyChanges, importantWarningMessages, notificationBatch, warningFingerprint } from "./briefing.js";
+import { BriefingPages, type BriefingOptions } from "./briefing-pages.js";
 import { isNoOpFileChange } from "./content/file-changes.js";
 import { mandatoryActivities as extractMandatoryActivities } from "./content/mandatory.js";
 import { boundedWait } from "./diagnostics.js";
@@ -83,6 +84,7 @@ function publicChangeSnapshot(value: unknown): unknown {
 export class StudyService {
   private readonly instanceId = randomUUID();
   private readonly syncJobs = new Map<string, Promise<SyncSummary>>();
+  private readonly briefingPages = new BriefingPages();
   private loginTask: Promise<void> | null = null;
 
   constructor(
@@ -847,6 +849,13 @@ export class StudyService {
     const args: Array<string | number> = [from, afterId];
     const clause = courses.length ? ` AND c.id IN (${placeholders(courses)})` : "";
     args.push(...this.database.courseIds(courses));
+    return this.changeDetails(
+      `ch.detected_at >= ? AND ch.id > ?${clause} ORDER BY ${afterId > 0 ? "ch.id ASC" : "ch.detected_at DESC,ch.id DESC"} LIMIT ?`,
+      [...args, Math.min(Math.max(limit, 1), 500)]
+    );
+  }
+
+  private changeDetails(filter: string, args: Array<string | number>): Array<Record<string, unknown>> {
     return (this.database.raw.prepare(`
       SELECT ch.id,c.canvas_id,c.term,c.id AS course_id,c.code AS course_code,ch.entity_type,ch.change_type,ch.title,ch.detected_at,ch.before_json,ch.after_json,
              COALESCE(d.kind,CASE WHEN fi.id IS NOT NULL THEN CASE WHEN fs.type='canvas' THEN 'canvas_file' ELSE 'website_file' END END) AS document_kind,COALESCE(
@@ -859,8 +868,8 @@ export class StudyService {
              ) AS url
       FROM changes ch JOIN courses c ON c.id=ch.course_id LEFT JOIN documents d ON d.id=ch.document_id
       LEFT JOIN files fi ON fi.id=ch.entity_id LEFT JOIN sources fs ON fs.id=fi.source_id
-      WHERE ch.change_type <> 'index_maintenance' AND ch.detected_at >= ? AND ch.id > ?${clause} ORDER BY ${afterId > 0 ? "ch.id ASC" : "ch.detected_at DESC"} LIMIT ?
-    `).all(...args, Math.min(Math.max(limit, 1), 500)) as Row[]).map((row) => ({
+      WHERE ch.change_type <> 'index_maintenance' AND ${filter}
+    `).all(...args) as Row[]).map((row) => ({
       ...asObject(row),
       before: row.before_json ? publicChangeSnapshot(JSON.parse(String(row.before_json))) : null,
       after: row.after_json ? publicChangeSnapshot(JSON.parse(String(row.after_json))) : null,
@@ -871,18 +880,18 @@ export class StudyService {
     })).filter((change) => !isNoOpFileChange(change));
   }
 
-  async briefing(options: { since?: string; markSeen?: boolean; limit?: number; offset?: number } = {}): Promise<Record<string, unknown>> {
+  async briefing(options: BriefingOptions = {}): Promise<Record<string, unknown>> {
     const generatedAt = nowIso();
-    const previousBriefing = this.database.getMeta("last_briefing_at");
-    const previousChangeId = Number(this.database.getMeta("last_briefing_change_id") ?? 0);
-    const since = options.since ? parseRelativeDate(options.since, this.config.timezone) : previousBriefing ?? DateTime.now().minus({ days: 7 }).toUTC().toISO()!;
-    const rawChanges = !options.since && previousChangeId > 0
-      ? this.recentChanges("1970-01-01T00:00:00Z", [], previousChangeId, 500)
-      : this.recentChanges(since, [], 0, 500);
-    const allChanges = classifyStudyChanges(rawChanges, new Date(generatedAt));
-    const offset = Math.max(options.offset ?? 0, 0);
-    const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);
-    const changes = allChanges.slice(offset, offset + limit);
+    const page = this.briefingPages.page(this.database, options, this.config.timezone, generatedAt);
+    const { ranked: allChanges, since, pagination } = page;
+    const ids = page.selected.map(change => change.id);
+    const details = ids.length ? this.changeDetails(`ch.id IN (${placeholders(ids)})`, ids) : [];
+    const byId = new Map(details.map(item => [Number(item.id), item]));
+    const changes = page.selected.map((rank): Record<string, unknown> => {
+      const item = byId.get(rank.id);
+      if (!item) throw new Error("Briefing data changed. Restart at offset 0.");
+      return { ...item, ...rank };
+    });
     const upcoming = this.upcomingDeadlines({ start: generatedAt, end: DateTime.fromISO(generatedAt).plus({ days: 14 }).toISO()! });
     const monitoredCourses = this.selectCourses(this.database.listCourses(true));
     const staleBefore = Date.now() - 24 * 60 * 60_000;
@@ -943,17 +952,10 @@ export class StudyService {
       informational: allChanges.filter((change) => change.severity === "informational").length,
       next14Days: upcoming.length
     };
-    if (options.markSeen ?? true) {
-      this.database.setMeta("last_briefing_at", generatedAt);
-      const newestChangeId = rawChanges.reduce((maximum, change) => Math.max(maximum, Number(change.id ?? 0)), previousChangeId);
-      const databaseMaximum = Number((this.database.raw.prepare("SELECT COALESCE(MAX(id),0) AS id FROM changes").get() as Row).id);
-      this.database.setMeta("last_briefing_change_id", String(Math.max(newestChangeId, databaseMaximum)));
-    }
-    return {
+    const result = {
       generatedAt,
       since,
-      cursorAdvanced: options.markSeen ?? true,
-      pagination: { offset, limit, returned: changes.length, total: allChanges.length, hasMore: offset + changes.length < allChanges.length },
+      pagination,
       summary,
       changes,
       assignments: upcoming.filter((deadline) => deadline.sourceType === "canvas_assignment"),
@@ -974,6 +976,7 @@ export class StudyService {
       },
       recovery: authState === "authenticated" ? [] : [canvasRecovery(authState)]
     };
+    return { ...result, cursorAdvanced: page.finish() };
   }
 
   async disableLegacyDailyTask(confirmed: boolean): Promise<Record<string, unknown>> {

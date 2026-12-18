@@ -1,5 +1,15 @@
 # Release verification
 
+Repository owner @sonndre created NTNU Study AI Bridge, including v1.2.6, and used AI assistance to refine the implementation, review the code, expand the tests and update the documentation for this public edition.
+
+## 1.3.2 briefing pagination
+
+On `704c24b7` the first default page of a 26-change fixture returned 25 and reported more results. The next page returned zero because the first call had already saved the largest change ID in the database. The records were still present.
+
+With 1.3.2 the same calls return 25 and 1, covering 26 distinct IDs. The next default call returns zero. A preview leaves all 26 available. The [stdio test](../scripts/test-mcp.mjs) exercises these calls on a temporary SQLite database and checks both the text and structured responses.
+
+The [service tests](../tests/briefing.test.ts) also cover 503 visible changes across six pages, timestamp ties, skipped pages, retries, a server restart and two readers sharing a cursor. A higher-priority change inserted after page one appears in the next briefing.
+
 ## 1.3.1 regressions
 
 | Synthetic check | 1.3.0 | 1.3.1 |
@@ -12,7 +22,7 @@ The [offline demo](../scripts/demo.mjs) checks these tool responses over stdio. 
 
 ## 1.3.0 baseline
 
-The original 1.2.6 extension contained compiled JavaScript and dependencies. All 37 installed JavaScript files matched the available TypeScript project’s compiled output byte for byte. The edition here starts from those source files, the existing lockfile and the original MIT licence. It has a new package name and home for side-by-side evaluation.
+The installed v1.2.6 extension contained compiled JavaScript and dependencies. All 37 installed JavaScript files matched the compiled output of @sonndre’s TypeScript project byte for byte. The public edition builds on that source code, the existing lockfile and the same MIT licence. A separate package name and data directory allow side-by-side evaluation.
 
 ## Reproduced with synthetic data
 
@@ -46,7 +56,7 @@ The [workflow](../.github/workflows/check.yml) describes the clean build and pac
 ### Probe the packaged entry yourself
 
 ```powershell
-$bundle = Get-Item .\ntnu-study-ai-bridge-portfolio-1.3.1.mcpb
+$bundle = Get-Item .\ntnu-study-ai-bridge-portfolio-1.3.2.mcpb
 $probe = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("Study bridge " + [guid]::NewGuid()))
 tar -xf $bundle.FullName -C $probe.FullName
 $env:MCP_TEST_ENTRY = Join-Path $probe.FullName 'server/mcp-bootstrap.cjs'

@@ -2,6 +2,8 @@
 
 A local TypeScript MCP server that finds your Canvas courses, indexes material you can access, and returns passages you can check against the source. It runs over stdio and uses SQLite FTS5. The bridge needs no model key.
 
+I’m @sonndre, the repository owner. I created NTNU Study AI Bridge, including the v1.2.6 extension. To prepare this public edition, I used AI assistance to refine the implementation, review the code, expand the tests and improve the documentation.
+
 **Kort på norsk**
 
 Finn nye emner i Canvas uten å lime inn nettadresser. Velg emnet med kode, navn eller semester, og søk i en lokal indeks. Hvert treff viser hvor teksten kommer fra. Dette er et uavhengig studentprosjekt uten tilknytning til NTNU som utgiver.
@@ -46,6 +48,12 @@ Replace the synthetic examples with the values from your own roster. The code an
 **Check coverage before relying on a result.** A course can be recent and incomplete. For example, Canvas can allow announcements while denying the Files listing. In that case `lastSynchronized` advances, `syncStatus` is `partial` and the warning remains visible. `lastCompleteSync` shows the last warning-free course pass. Check `study_briefing` with `{"mark_seen":false}` to inspect coverage without advancing your reading position.
 
 **If a course is missing**, first check the refresh result. Look for an undated course under `unknown` or a concluded course under `previous`. A new profile syncs current, upcoming and unknown courses by default. Older settings can exclude undated entries. Select a specific ID to request its accessible content, including a previous term. A hidden or unpublished course may be absent until Canvas makes it available.
+
+## Read a briefing
+
+Call `study_briefing` with `{}`. For 26 changes, the first call shows 25 and returns `pagination.nextOffset` of 25. Call again with `{"offset":25}` in the same session to read the last change. The bridge saves your position only after you read the whole sequence. New changes wait for the next briefing. Start at offset 0 again after a restart.
+
+For a read-only preview, use `{"mark_seen":false}` on every page. A date filter such as `{"since":"7 days ago"}` also leaves your saved position alone. This can recover changes skipped by an older version.
 
 ## Connect a local host
 
@@ -96,4 +104,4 @@ The check builds TypeScript, tests the stdio protocol, runs Vitest and exercises
 
 **Privacy.** The index, downloads and logs are local and can contain private study material. Your MCP host receives tool outputs and may forward them to its model. Review its data policy before connecting. Treat retrieved text as untrusted input. Never commit a profile or an export.
 
-Independent student project. NTNU and Instructure have not endorsed this software. AI assistance was used for implementation, review, tests and documentation. The original project’s [MIT licence](LICENSE) covers the code. Course materials and third-party packages retain their own terms.
+Independent student project. NTNU and Instructure have not endorsed this software. The [MIT licence](LICENSE) covers the code. Course materials and third-party packages retain their own terms.

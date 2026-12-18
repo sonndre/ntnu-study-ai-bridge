@@ -54,6 +54,14 @@ SQLite FTS5 indexes headings, titles and chunk bodies. Prefix matching and conse
 
 The sync lease coordinates processes. A second browser lease keeps discovery, login and content retrieval from opening the same profile concurrently. Interrupted jobs become recoverable when leases expire. Content sync is incremental. Earlier successful writes may remain after a later failure. Check job warnings, content timestamps and any pending file replacement before relying on the index. Unfiltered search can include historical material. Exports can contain private originals.
 
+## Briefing pagination
+
+[Briefing pages](../src/briefing-pages.ts) use an ordered list of changes for each reading session. A first request ranks the eligible changes by priority, detection time and ID. The initial window covers seven days. Later briefings follow the saved change ID. The separate `study_recent_changes` tool retains its 500-row limit. A briefing ranks the whole eligible range and loads full details for at most 100 rows per page. Initial ranking time and memory grow with the unread range.
+
+The server keeps one unfinished default briefing and one preview in memory. An offset of zero starts a new sequence. Requests that skip a page cannot advance the saved position. Only continuous delivery through the last page commits the original time and highest eligible change ID. The two values are saved together after checking that another server has not already moved the cursor. Changes arriving during paging remain unread. Deadlines and course health are checked again on each request.
+
+Use the same session and options for each page. Restarting can replay an unfinished batch. Explicit `since` queries and `mark_seen: false` requests are previews. Read marking means the server prepared all the pages. The server cannot verify that a person read the response.
+
 ## Tool map
 
 | Purpose | Tools |

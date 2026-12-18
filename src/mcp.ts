@@ -26,8 +26,10 @@ function briefingResult(value: Record<string, unknown>) {
   const lines = [
     `Study briefing generated ${String(value.generatedAt ?? "now")} (since ${String(value.since ?? "previous briefing")}).`,
     `Changes: ${String(summary?.critical ?? 0)} critical, ${String(summary?.important ?? 0)} important, ${String(summary?.informational ?? 0)} informational. Next 14 days: ${String(summary?.next14Days ?? 0)} deadlines.`,
-    `Page: ${String(pagination?.returned ?? 0)} of ${String(pagination?.total ?? 0)} changes from offset ${String(pagination?.offset ?? 0)}.`
+    `Showing ${String(pagination?.returned ?? 0)} of ${String(pagination?.total ?? 0)} changes from offset ${String(pagination?.offset ?? 0)}.`,
+    value.cursorAdvanced ? "Reading position saved." : "Reading position unchanged."
   ];
+  if (pagination?.hasMore) lines.push(`Continue with offset ${pagination.nextOffset} and the same filters.`);
   const appendItems = (heading: string, items: unknown, maximum: number) => {
     if (!Array.isArray(items) || items.length === 0) return;
     lines.push("", `${heading}:`);
@@ -44,7 +46,7 @@ function briefingResult(value: Record<string, unknown>) {
   for (const warning of (health.warnings ?? []).slice(0, 10)) {
     lines.push(`Warning · ${warning.selector ?? warning.course ?? "Bridge"} · ${warning.message}`);
   }
-  appendItems("Changes on this page", value.changes, 25);
+  appendItems("Changes on this page", value.changes, 100);
   appendItems("Upcoming assignments", value.assignments, 10);
   appendItems("Mandatory activities", value.mandatoryActivities, 10);
   appendItems("Next deadlines", value.next14Days, 14);
@@ -119,7 +121,14 @@ export function createStudyMcpServer(service: StudyService, onInitialized?: () =
   server.registerTool("study_upcoming_deadlines", { title: "Upcoming deadlines", description: "List deadlines in a range. Canvas assignment deadlines are authoritative; website deadlines are explicitly informational.", inputSchema: z.strictObject({ courses: z.array(courseInput).default([]), start: z.string().optional(), end: z.string().optional() }) }, async (input) => toolResult(handlers.deadlines(input)));
   server.registerTool("study_schedule", { title: "Course schedule", description: "Retrieve structured weekly teaching schedule entries extracted from official course-site tables.", inputSchema: z.strictObject({ courses: z.array(courseInput).default([]), start: z.string().optional(), end: z.string().optional() }) }, async (input) => toolResult(handlers.schedule(input)));
   server.registerTool("study_recent_changes", { title: "Recent course changes", description: "List new and changed Canvas or website content since a timestamp or relative date such as '3 days ago'.", inputSchema: z.strictObject({ since: z.string(), courses: z.array(courseInput).default([]), limit: z.number().int().min(1).max(500).default(50) }) }, async (input) => toolResult(handlers.changes(input)));
-  server.registerTool("study_briefing", { title: "Course change briefing", description: "Return a paginated briefing of important course changes, current mandatory work, announcements, deadline movements, the next 14 days, source coverage, freshness, authentication warnings, source URLs, and timestamps. Defaults to changes since the previous briefing.", inputSchema: z.strictObject({ since: z.string().optional(), mark_seen: z.boolean().default(true), limit: z.number().int().min(1).max(100).default(25), offset: z.number().int().min(0).default(0) }) }, async (input) => briefingResult(await handlers.briefing(input)));
+  server.registerTool("study_briefing", {
+    title: "Course change briefing",
+    description: "Review changes, mandatory work, deadlines, source coverage and warnings. Begin at offset 0 and follow pagination.nextOffset in this session. Only the final consecutive page marks a default briefing seen. Use mark_seen=false or an explicit since for a read-only preview.",
+    inputSchema: z.strictObject({
+      since: z.string().trim().min(1).optional(), mark_seen: z.boolean().default(true),
+      limit: z.number().int().min(1).max(100).default(25), offset: z.number().int().min(0).default(0)
+    })
+  }, async (input) => briefingResult(await handlers.briefing(input)));
   server.registerTool("study_disable_legacy_daily_task", { title: "Disable legacy morning sync", description: "Remove the 'NTNU Study AI Portfolio - daily sync' Windows scheduled task. Set confirmed=true only after the user explicitly confirms removal.", inputSchema: z.strictObject({ confirmed: z.boolean().default(false) }), annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } }, async ({ confirmed }) => toolResult(await handlers.disableLegacyDailyTask(confirmed)));
   server.registerTool("study_find_sources", { title: "Find indexed sources", description: "Rank matching passages first, then document titles within one course. For title matches read documentId before citing text. Inspect authority and URL. This does not discover courses or websites.", inputSchema: z.strictObject({ query: z.string().min(1), course: courseInput, limit: z.number().int().min(1).max(50).default(10) }) }, async (input) => toolResult(handlers.findSources(input)));
 

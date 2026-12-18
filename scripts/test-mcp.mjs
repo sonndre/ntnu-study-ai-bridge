@@ -3,6 +3,7 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/client";
@@ -17,6 +18,53 @@ const client = new Client(
   { name: "ntnu-study-ai-black-box-test", version: "1.0.0" },
   { versionNegotiation: { mode: "auto" } },
 );
+
+async function checkBriefingPagination() {
+  // Seed only the temporary database created by this stdio server. The same
+  // check runs against an extracted MCPB without importing the local build.
+  const db = new DatabaseSync(path.join(appHome, "data", "study.db"));
+  const expected = Array.from({ length: 26 }, (_, i) => `Synthetic change ${i + 1}`);
+  try {
+    const now = Date.now();
+    const stamp = new Date(now).toISOString();
+    const course = db.prepare("INSERT INTO courses(code,name,created_at,updated_at) VALUES(?,?,?,?)")
+      .run("ZZZ9026", "Synthetic briefing", stamp, stamp);
+    const insert = db.prepare(`
+      INSERT INTO changes(course_id,entity_type,entity_id,change_type,title,detected_at)
+      VALUES(?,'document',?,'changed',?,?)
+    `);
+    expected.forEach((title, i) => {
+      insert.run(course.lastInsertRowid, `demo-${i}`, title, new Date(now - (26 - i) * 1000).toISOString());
+    });
+  } finally {
+    db.close();
+  }
+
+  async function briefing(args = {}) {
+    const result = await client.callTool({ name: "study_briefing", arguments: args });
+    assert(!result.isError, result.content[0]?.text);
+    const text = result.content[0].text;
+    for (const change of result.structuredContent.changes) assert(text.includes(change.title + "\n") || text.endsWith(change.title));
+    if (result.structuredContent.pagination.hasMore) assert.match(text, /Continue with offset 25/);
+    return result.structuredContent;
+  }
+
+  // Even a preview containing the entire batch must leave the cursor alone.
+  const preview = await briefing({ mark_seen: false, limit: 26 });
+  assert.equal(preview.changes.length, 26);
+  assert.equal(preview.cursorAdvanced, false);
+  const first = await briefing();
+  assert.equal(first.changes.length, 25);
+  assert.equal(first.pagination.total, 26);
+  assert.equal(first.pagination.hasMore, true);
+  assert.equal(first.cursorAdvanced, false);
+  const last = await briefing({ offset: 25 });
+  assert.equal(last.changes.length, 1);
+  assert.equal(last.pagination.hasMore, false);
+  assert.equal(last.cursorAdvanced, true);
+  assert.deepEqual([...first.changes, ...last.changes].map(change => change.title).sort(), expected.sort());
+  assert.deepEqual((await briefing()).changes, []);
+}
 
 try {
   const transport = new StdioClientTransport({
@@ -94,6 +142,7 @@ try {
   assert(Array.isArray(resources), "Static MCP resource listing failed");
   assert(resourceTemplates.length >= 2, "Expected the course and document MCP resource templates");
 
+  await checkBriefingPagination();
   await client.close();
 
   const concurrentErrors = [];

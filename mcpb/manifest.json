@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "ntnu-study-ai-bridge-portfolio",
   "display_name": "NTNU Study AI Bridge · Portfolio",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Local read-only search over NTNU Canvas, official course websites, Math Wiki pages, and course files.",
   "long_description": "Independent local index using a dedicated browser for user-controlled FEIDE login. MCP returns selected material to your host. Canvas API requests are read-only. Website attachments require confirmation.",
   "author": {
@@ -101,7 +101,7 @@
     },
     {
       "name": "study_briefing",
-      "description": "Summarize important changes, deadlines, coverage, and warnings."
+      "description": "Page through important changes, deadlines and coverage. The final consecutive page saves your reading position."
     },
     {
       "name": "study_disable_legacy_daily_task",

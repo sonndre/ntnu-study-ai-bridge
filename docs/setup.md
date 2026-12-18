@@ -23,13 +23,15 @@ The CLI also accepts `--home "D:\Study data\Portfolio"` before the command. If u
 
 ### Optional Windows extension
 
-Run `npm.cmd run package:mcp` after a successful install on the same machine. It stages the compiled server and installs production dependencies from the populated npm cache with scripts disabled. It creates `ntnu-study-ai-bridge-portfolio-1.3.1.mcpb`. That **local runtime bundle** includes dependencies. Keep it outside a public source archive. If the cache has been cleared, repeat the clean install first.
+Run `npm.cmd run package:mcp` after a successful install on the same machine. It stages the compiled server and installs production dependencies from the populated npm cache with scripts disabled. It creates `ntnu-study-ai-bridge-portfolio-1.3.2.mcpb`. That **local runtime bundle** includes dependencies. Keep it outside a public source archive. If the cache has been cleared, repeat the clean install first.
 
 A compatible desktop host can open the MCPB through its local extension installer. Review the manifest, runtime path and profile directory before enabling it. The package uses a distinct extension name and portfolio profile. Use either the bundle or the stdio entry. A host’s extension installer and embedded runtime can differ from an ordinary Node process.
 
 ## Upgrade and rollback
 
-**From 1.3.0 to 1.3.1** wait for any active sync to finish and quit your host. Install the runtime in a separate directory and update only the entry path, keeping the same portfolio home. Restart and check `study_status`. Both versions use schema 8. The patch reads earlier run summaries without rewriting them. Point the host back to the previous runtime to roll back.
+**From 1.3.0 or 1.3.1 to 1.3.2** wait for any active sync to finish and quit your host. Install the runtime in a separate directory and update only the entry path, keeping the same portfolio home. Restart and check `study_status`. All three versions use schema 8. Point the host back to the previous runtime to roll back.
+
+Earlier versions could mark unseen briefing pages as read. The update keeps your current cursor. To revisit the affected dates, run `study_briefing` with an explicit `since`, such as `"7 days ago"`, on every page and follow `pagination.nextOffset`.
 
 **From an earlier 1.2.x installation**
 
