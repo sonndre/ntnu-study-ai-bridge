@@ -1,0 +1,70 @@
+{
+  "name": "ntnu-study-ai-bridge-portfolio",
+  "version": "1.3.1",
+  "private": true,
+  "description": "Local read-only academic search engine over NTNU Canvas and course websites",
+  "type": "module",
+  "bin": {
+    "ntnu-study-ai": "dist/cli.js"
+  },
+  "engines": {
+    "node": "^22.16.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json",
+    "clean": "node scripts/clean.mjs",
+    "dev": "tsx src/cli.ts",
+    "demo": "npm run build && node scripts/demo.mjs",
+    "test": "vitest run",
+    "test:mcp": "npm run build && node scripts/test-mcp.mjs && node scripts/test-mcp-legacy.mjs && node scripts/test-mcp-resilience.mjs",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check": "npm run test:mcp && npm test && node scripts/demo.mjs",
+    "package:mcp": "npm run build && node scripts/package-mcp.mjs"
+  },
+  "keywords": [
+    "ntnu",
+    "canvas",
+    "mcp",
+    "claude",
+    "local-search"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.0.0",
+    "@mozilla/readability": "^0.6.0",
+    "@napi-rs/canvas": "^1.0.7",
+    "archiver": "^8.0.0",
+    "commander": "^15.0.0",
+    "jsdom": "^29.1.1",
+    "jszip": "^3.10.1",
+    "luxon": "^3.7.2",
+    "pdfjs-dist": "^6.2.108",
+    "pino": "^10.3.1",
+    "playwright-core": "^1.62.1",
+    "robots-parser": "^3.0.1",
+    "turndown": "^7.2.4",
+    "turndown-plugin-gfm": "^1.0.2",
+    "word-extractor": "^1.0.4",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@types/archiver": "^8.0.0",
+    "@types/jsdom": "^30.0.0",
+    "@types/luxon": "^3.7.4",
+    "@types/node": "^26.2.0",
+    "@types/turndown": "^5.0.6",
+    "@vitest/coverage-v8": "^4.1.11",
+    "pdf-lib": "^1.17.1",
+    "tsx": "^4.23.12",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "external-editor": {
+      "tmp": "0.2.7"
+    }
+  }
+}

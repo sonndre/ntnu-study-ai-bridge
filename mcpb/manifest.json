@@ -1,0 +1,132 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "ntnu-study-ai-bridge-portfolio",
+  "display_name": "NTNU Study AI Bridge · Portfolio",
+  "version": "1.3.1",
+  "description": "Local read-only search over NTNU Canvas, official course websites, Math Wiki pages, and course files.",
+  "long_description": "Independent local index using a dedicated browser for user-controlled FEIDE login. MCP returns selected material to your host. Canvas API requests are read-only. Website attachments require confirmation.",
+  "author": {
+    "name": "NTNU Study AI Bridge contributors"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/mcp-bootstrap.cjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/mcp-bootstrap.cjs"
+      ],
+      "env": {
+        "NTNU_STUDY_AI_HOME": "${HOME}${/}AppData${/}Local${/}NTNUStudyAI-Portfolio"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "study_status",
+      "description": "Check local study index status."
+    },
+    {
+      "name": "study_begin_login",
+      "description": "Open the dedicated FEIDE login browser without blocking Claude."
+    },
+    {
+      "name": "study_list_courses",
+      "description": "Read the local course cache."
+    },
+    {
+      "name": "study_refresh_courses",
+      "description": "Refresh Canvas enrollments without downloading course materials."
+    },
+    {
+      "name": "study_suggest_sources",
+      "description": "Inspect cached links and optionally verify the public catalogue."
+    },
+    {
+      "name": "study_add_source",
+      "description": "Save a confirmed course website or Math Wiki link."
+    },
+    {
+      "name": "study_course_overview",
+      "description": "Get a compact course overview."
+    },
+    {
+      "name": "study_course_sources",
+      "description": "List cached Canvas and confirmed website sources for a course."
+    },
+    {
+      "name": "study_course_structure",
+      "description": "Inspect Canvas and website course structure."
+    },
+    {
+      "name": "study_start_sync",
+      "description": "Start a read-only synchronization in the background."
+    },
+    {
+      "name": "study_sync_status",
+      "description": "Check a background synchronization job."
+    },
+    {
+      "name": "study_sync",
+      "description": "Read-only synchronization of academic sources."
+    },
+    {
+      "name": "study_search",
+      "description": "Search indexed study material."
+    },
+    {
+      "name": "study_read",
+      "description": "Read selected content with provenance."
+    },
+    {
+      "name": "study_get_page",
+      "description": "Read a Canvas, course-site, or wiki page."
+    },
+    {
+      "name": "study_get_file_text",
+      "description": "Read extracted file pages or slides."
+    },
+    {
+      "name": "study_upcoming_deadlines",
+      "description": "List authoritative and informational deadlines."
+    },
+    {
+      "name": "study_schedule",
+      "description": "Read structured weekly schedules."
+    },
+    {
+      "name": "study_recent_changes",
+      "description": "List course changes since a date."
+    },
+    {
+      "name": "study_briefing",
+      "description": "Summarize important changes, deadlines, coverage, and warnings."
+    },
+    {
+      "name": "study_disable_legacy_daily_task",
+      "description": "Remove the portfolio edition scheduled task only after confirmation."
+    },
+    {
+      "name": "study_find_sources",
+      "description": "Find matching passages and document titles in one course."
+    }
+  ],
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": [
+      "win32"
+    ],
+    "runtimes": {
+      "node": "^22.16.0 || >=24.0.0"
+    }
+  },
+  "keywords": [
+    "ntnu",
+    "canvas",
+    "education",
+    "search",
+    "privacy",
+    "read-only"
+  ]
+}
